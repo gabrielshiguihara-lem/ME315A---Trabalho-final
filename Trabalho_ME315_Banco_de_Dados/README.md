@@ -1,6 +1,6 @@
 # Trabalho Final ME315 · Banco de Dados para Credenciamento
 
-**Site online:** COLE_AQUI_O_LINK_DO_RENDER  
+**Site online:**https://me315a-trabalho-final.onrender.com/
 **Senha geral:** `docentes-unicamp-2026`  
 (No plano gratuito o site "dorme" sem uso; a primeira visita pode levar cerca de 1 minuto para abrir.)
 
