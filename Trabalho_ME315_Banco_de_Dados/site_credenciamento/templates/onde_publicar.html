@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block titulo %}Onde publicar{% endblock %}
+{% block conteudo %}
+<div class="titulo-pagina">
+  <h1>Onde publicar</h1>
+  <p>Revistas de uma categoria do SJR pela nota (média do percentil) e pela constância
+     (desvio-padrão do percentil) entre {{ inicio }} e {{ fim }}.</p>
+</div>
+
+{% if categorias_docente %}
+<section style="margin-bottom: var(--e6);">
+  <h3>As suas áreas no SJR</h3>
+  <p class="nota">Categorias das revistas em que você já publicou, pelo número de artigos.</p>
+  <p>
+    {% for c in categorias_docente %}
+      <a href="{{ url_for('tela_onde_publicar', categoria=c.categoria, janela=janela, ordem=ordem) }}"
+         {% if c.categoria == categoria %}aria-current="true" style="font-weight: 600; color: var(--tinta);"{% endif %}>{{ c.categoria }}</a>
+      <span class="nota">({{ c.artigos }})</span>{{ ' · ' if not loop.last }}
+    {% endfor %}
+  </p>
+</section>
+{% elif not docente %}
+  <div class="aviso"><p>Envie o seu Lattes para o site sugerir as suas áreas automaticamente.
+     <a href="{{ url_for('enviar_lattes') }}">Enviar o Lattes</a></p></div>
+{% endif %}
+
+<form method="get" action="{{ url_for('tela_onde_publicar') }}">
+  <div class="filtros">
+    <div class="campo" style="grid-column: span 2;">
+      <label for="categoria">Categoria</label>
+      <select id="categoria" name="categoria">
+        {% for c in todas %}<option {{ 'selected' if c == categoria }}>{{ c }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="campo">
+      <label for="janela">Anos analisados</label>
+      <select id="janela" name="janela">
+        {% for j in janelas %}<option value="{{ j }}" {{ 'selected' if j == janela }}>Últimos {{ j }} anos</option>{% endfor %}
+      </select>
+    </div>
+    <div class="campo">
+      <label for="ordem">Ordenar por</label>
+      <select id="ordem" name="ordem">
+        {% for chave, (nome, _) in ordens.items() %}<option value="{{ chave }}" {{ 'selected' if chave == ordem }}>{{ nome }}</option>{% endfor %}
+      </select>
+    </div>
+  </div>
+  <button class="botao secundario" type="submit">Aplicar</button>
+</form>
+
+<section style="margin-top: var(--e6);">
+  <h2>{{ categoria }}</h2>
+  {% if revistas %}
+  <div class="tabela-rolagem">
+  <table>
+    <thead>
+      <tr><th class="num">#</th><th>Revista</th><th class="num">Média</th><th class="num">Desvio</th>
+          <th class="num">Pior ano</th><th class="num">Anos no Q1</th><th class="num">Média − desvio</th></tr>
+    </thead>
+    <tbody>
+    {% for v in revistas %}
+      <tr class="{{ 'escolhido' if v.sourceid in minhas }}">
+        <td class="num suave">{{ loop.index }}</td>
+        <td>{{ v.titulo }}<span class="detalhe">{{ v.pais }}{% if v.sourceid in minhas %} · você já publicou aqui{% endif %}</span></td>
+        <td class="num">{{ v.media|br(3) }}</td>
+        <td class="num">{{ v.desvio|br(3) }}</td>
+        <td class="num">{{ v.pior|br(3) }}</td>
+        <td class="num">{{ v.anos_q1 or 0 }} de {{ v.anos }}</td>
+        <td class="num"><strong>{{ v.indice|br(3) }}</strong></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="nota" style="margin-top: var(--e3);">Média e desvio do percentil da revista nesta categoria, ano a ano.
+     Um desvio pequeno indica uma revista estável. “Média − desvio” premia as revistas boas e constantes.
+     Aparecem só revistas com dados em pelo menos metade dos anos.</p>
+  {% else %}
+    <p class="suave">Nenhuma revista com dados suficientes nesta categoria e período.</p>
+  {% endif %}
+</section>
+{% endblock %}

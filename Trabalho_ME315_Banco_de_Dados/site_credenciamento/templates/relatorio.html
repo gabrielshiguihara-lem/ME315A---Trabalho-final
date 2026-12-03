@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block titulo %}Relatório{% endblock %}
+{% block conteudo %}
+<div class="acoes nao-imprimir" style="margin-top: 0; margin-bottom: var(--e6);">
+  <button class="botao" type="button" onclick="window.print()">Imprimir ou salvar em PDF</button>
+  <a class="botao discreto" href="{{ url_for('resultado') }}">Voltar ao resultado</a>
+</div>
+
+<div class="titulo-pagina">
+  <p class="rotulo">Relatório de pontuação · Credenciamento docente PPGE</p>
+  <h1>{{ docente.nome }}</h1>
+  <p>Currículo Lattes {{ docente.id_lattes }} (atualizado em {{ docente.atualizacao|data_lattes }}) · emitido em {{ hoje }}</p>
+</div>
+
+{% include "_resultado_corpo.html" %}
+
+<section>
+  <h2>Critérios aplicados</h2>
+  <p><strong>Artigo X.</strong> Somente artigos em periódicos indexados no SJR. A pontuação é
+     Σ p<sub>i</sub>·I(p<sub>i</sub> ≥ 0,25) para até quatro artigos, com mínimo de 1,25. O p<sub>i</sub> é o
+     maior percentil alcançado pela revista, considerando todas as suas categorias e todos os anos do período.
+     O percentil de uma revista numa categoria é o número de revistas da categoria com SJR menor ou igual ao dela,
+     dividido pelo total de revistas da categoria naquele ano.</p>
+  <p><strong>Artigo Y.</strong> O período de quatro anos é ampliado em dois anos por licença relacionada
+     à parentalidade ou por condição de PcD (as duas não se acumulam), e pela duração da licença médica,
+     arredondada para cima em anos.</p>
+  <p class="nota">Este relatório é um apoio ao docente e não substitui a análise da comissão do programa.</p>
+</section>
+{% endblock %}

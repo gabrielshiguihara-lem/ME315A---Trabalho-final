@@ -1,0 +1,7 @@
+{# Indicador do fluxo de credenciamento. Variável: passo_atual (1, 2 ou 3) #}
+<ol class="passos" aria-label="Etapas">
+  {% for nome in ['Enviar o Lattes', 'Situações especiais', 'Resultado'] %}
+    <li class="{{ 'atual' if loop.index == passo_atual else ('feito' if loop.index < passo_atual) }}"
+        {% if loop.index == passo_atual %}aria-current="step"{% endif %}>{{ nome }}</li>
+  {% endfor %}
+</ol>

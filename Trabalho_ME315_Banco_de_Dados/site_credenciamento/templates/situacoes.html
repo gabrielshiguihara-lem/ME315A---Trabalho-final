@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block titulo %}Situações especiais{% endblock %}
+{% block conteudo %}
+{% set passo_atual = 2 %}{% include "_passos.html" %}
+<div class="titulo-pagina">
+  <h1>Situações especiais</h1>
+  <p>{{ docente.nome }} · confira as licenças e a condição de PcD. Elas ampliam o período de análise (Artigo Y).</p>
+</div>
+
+<section>
+  <h2>Licenças</h2>
+  {% if licencas %}
+  <div class="tabela-rolagem">
+  <table>
+    <thead><tr><th>Tipo</th><th>Início</th><th>Fim</th><th class="num">Dias</th><th>Origem</th><th><span class="nota">Ação</span></th></tr></thead>
+    <tbody>
+    {% for l in licencas %}
+      <tr>
+        <td>{{ nomes_licenca[l.tipo] }}<span class="detalhe">{{ l.descricao }}</span></td>
+        <td>{{ l.inicio|data }}</td>
+        <td>{{ l.fim|data }}</td>
+        <td class="num">{{ l.dias }}</td>
+        <td>{{ 'Lattes' if l.origem == 'lattes' else 'Adicionada' }}</td>
+        <td>
+          <form method="post" action="{{ url_for('remover_licenca', id_licenca=l.id) }}">
+            <button class="botao discreto" type="submit">Remover</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+    <p class="suave">Nenhuma licença registrada no currículo.</p>
+  {% endif %}
+
+  <form class="painel" style="margin-top: var(--e5);" method="post" action="{{ url_for('adicionar_licenca') }}">
+    <h3>Adicionar licença que não está no Lattes</h3>
+    <div class="filtros">
+      <div class="campo">
+        <label for="tipo">Tipo</label>
+        <select id="tipo" name="tipo">
+          <option value="parentalidade">Parentalidade</option>
+          <option value="medica">Médica</option>
+        </select>
+      </div>
+      <div class="campo"><label for="inicio">Início</label><input id="inicio" name="inicio" type="date" required></div>
+      <div class="campo"><label for="fim">Fim</label><input id="fim" name="fim" type="date" required></div>
+      <div class="campo"><button class="botao secundario" type="submit">Adicionar</button></div>
+    </div>
+  </form>
+</section>
+
+<section>
+  <form method="post" action="{{ url_for('situacoes') }}">
+    <h2>Outras informações</h2>
+    <div class="grade-2">
+      <div class="campo">
+        <span class="rotulo-campo">Docente com deficiência</span>
+        <label class="opcao" for="pcd">
+          <input id="pcd" type="checkbox" name="pcd" value="sim" {{ 'checked' if pcd }}>
+          <span>Sou docente PcD, ou tenho cônjuge ou dependente com deficiência ou com
+                condição que demande cuidados especiais contínuos.</span>
+        </label>
+      </div>
+      <div class="campo">
+        <label for="ano_solicitacao">Ano da solicitação</label>
+        <select id="ano_solicitacao" name="ano_solicitacao">
+          {% for a in opcoes_ano %}<option value="{{ a }}" {{ 'selected' if a == ano_escolhido }}>{{ a }}</option>{% endfor %}
+        </select>
+        <p class="ajuda">O período termina no ano anterior à solicitação. O ano mais recente
+           depende dos dados SJR disponíveis.</p>
+      </div>
+    </div>
+    <div class="acoes">
+      <button class="botao" type="submit">Calcular pontuação</button>
+      <a class="botao discreto" href="{{ url_for('enviar_lattes') }}">Enviar outro currículo</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

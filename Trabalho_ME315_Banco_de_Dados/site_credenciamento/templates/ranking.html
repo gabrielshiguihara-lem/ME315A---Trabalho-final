@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block titulo %}Ranking de revistas{% endblock %}
+{% block conteudo %}
+<div class="titulo-pagina">
+  <h1>Ranking de revistas</h1>
+  <p>As melhores revistas do SJR por área e por categoria. Com uma categoria escolhida, a ordem é pelo percentil;
+     sem ela, pelo valor do SJR.</p>
+</div>
+
+<form method="get" action="{{ url_for('ranking') }}" id="filtros">
+  <div class="filtros">
+    <div class="campo">
+      <label for="ano">Ano</label>
+      <select id="ano" name="ano">
+        {% for a in anos %}<option {{ 'selected' if a == ano }}>{{ a }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="campo">
+      <label for="area">Área</label>
+      <select id="area" name="area" onchange="document.getElementById('categoria').value=''; this.form.submit()">
+        <option value="">Todas as áreas</option>
+        {% for a in areas %}<option {{ 'selected' if a == area }}>{{ a }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="campo">
+      <label for="categoria">Categoria</label>
+      <select id="categoria" name="categoria">
+        <option value="">{{ 'Todas da área' if area else 'Todas as categorias' }}</option>
+        {% for c in categorias %}<option {{ 'selected' if c == categoria }}>{{ c }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="campo">
+      <label for="busca">Nome da revista</label>
+      <input id="busca" name="busca" type="search" value="{{ busca }}" placeholder="Ex.: statistics">
+    </div>
+  </div>
+  <button class="botao secundario" type="submit">Aplicar</button>
+</form>
+
+<section style="margin-top: var(--e6);">
+  <h2>{{ categoria or area or 'Todas as áreas' }} · {{ ano }}</h2>
+  {% if revistas %}
+  <div class="tabela-rolagem">
+  <table>
+    <thead>
+      <tr><th class="num">#</th><th>Revista</th><th>Quartil</th><th class="num">Percentil</th>
+          <th class="num">SJR</th><th class="num">Índice H</th><th>País</th></tr>
+    </thead>
+    <tbody>
+    {% for v in revistas %}
+      <tr>
+        <td class="num suave">{{ v.colocacao if categoria else loop.index }}</td>
+        <td>{{ v.titulo }}</td>
+        <td>{{ v.quartil or '—' }}</td>
+        <td class="num">{{ v.percentil|br(3) }}</td>
+        <td class="num">{{ v.sjr|br(3) }}</td>
+        <td class="num">{{ v.h_index or '—' }}</td>
+        <td>{{ v.pais }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="nota" style="margin-top: var(--e3);">
+    {% if categoria %}Posição e percentil dentro da categoria (de {{ revistas[0].n }} revistas).
+    {% else %}Percentil = o melhor da revista entre as suas categorias no ano.{% endif %}
+    Mostrando até 100 revistas.</p>
+  {% else %}
+    <p class="suave">Nenhuma revista encontrada com esses filtros.</p>
+  {% endif %}
+</section>
+{% endblock %}

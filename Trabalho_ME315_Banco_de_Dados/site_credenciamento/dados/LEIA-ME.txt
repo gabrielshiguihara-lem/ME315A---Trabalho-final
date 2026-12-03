@@ -1,0 +1,9 @@
+Coloque aqui os arquivos do SCImago Journal Rank, um por ano, com o nome:
+
+    scimagojr 2016.csv
+    scimagojr 2017.csv
+    ...
+    scimagojr 2025.csv
+
+Eles são baixados em https://www.scimagojr.com/journalrank.php (botão "Download data").
+Pode ter quantos anos quiser. Na próxima vez que o site abrir, os anos novos são importados.

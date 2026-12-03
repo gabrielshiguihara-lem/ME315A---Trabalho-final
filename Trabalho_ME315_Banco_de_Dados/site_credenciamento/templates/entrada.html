@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block titulo %}Entrar{% endblock %}
+{% block conteudo %}
+<div class="entrada">
+  <div>
+    <p class="rotulo">Artigo X · Tema ME315</p>
+    <h1>Verifique a sua pontuação para o credenciamento docente</h1>
+    <p>Envie o currículo exportado da Plataforma Lattes. O site cruza os seus artigos com o
+       SCImago Journal Rank e escolhe os quatro artigos que maximizam a sua pontuação.</p>
+    <p class="regra">Σ p<sub>i</sub> · I(p<sub>i</sub> ≥ 0,25) ≥ 1,25 &nbsp;para até 4 artigos</p>
+    <p class="nota">p<sub>i</sub> é o maior percentil da revista em todas as suas categorias,
+       nos anos do período de avaliação. Licenças e a condição de PcD ampliam o período (Artigo Y).
+       {% if anos %}Dados SJR disponíveis: {{ anos|first }} a {{ anos|last }}.{% endif %}</p>
+  </div>
+
+  <form class="painel" method="post" action="{{ url_for('entrada') }}">
+    <h2>Acesso</h2>
+    {% if erro %}<div class="aviso erro" role="alert"><p>{{ erro }}</p></div>{% endif %}
+    <div class="campo">
+      <label for="senha">Senha geral da instituição</label>
+      <input id="senha" name="senha" type="password" autocomplete="current-password" required autofocus>
+      <p class="ajuda">A mesma senha para todos os docentes e pesquisadores.</p>
+    </div>
+    <button class="botao" type="submit">Entrar</button>
+  </form>
+</div>
+{% endblock %}

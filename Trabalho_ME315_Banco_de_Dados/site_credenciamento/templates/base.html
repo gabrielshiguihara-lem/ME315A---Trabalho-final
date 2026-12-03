@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}Credenciamento Docente{% endblock %} · PPGE</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='estilo.css') }}">
+</head>
+<body>
+  <header class="cabecalho">
+    <div class="conteudo">
+      <a class="marca" href="{{ url_for('entrada') }}">
+        Credenciamento Docente
+        <small>Programa de Pós-Graduação em Estatística · critérios SJR</small>
+      </a>
+      {% if session.get('logado') %}
+      <nav class="navegacao" aria-label="Principal">
+        <a href="{{ url_for('enviar_lattes') }}"
+           class="{{ 'ativo' if pagina in ['enviar_lattes', 'situacoes', 'resultado', 'relatorio'] }}">Credenciamento</a>
+        <a href="{{ url_for('tela_onde_publicar') }}" class="{{ 'ativo' if pagina == 'tela_onde_publicar' }}">Onde publicar</a>
+        <a href="{{ url_for('ranking') }}" class="{{ 'ativo' if pagina == 'ranking' }}">Ranking de revistas</a>
+        <a href="{{ url_for('sair') }}">Sair</a>
+      </nav>
+      {% endif %}
+    </div>
+  </header>
+
+  <main class="conteudo">
+    {% with mensagens = get_flashed_messages(with_categories=true) %}
+      {% for categoria, mensagem in mensagens %}
+        <div class="aviso {{ 'erro' if categoria == 'erro' else 'ok' }}" role="status"><p>{{ mensagem }}</p></div>
+      {% endfor %}
+    {% endwith %}
+    {% block conteudo %}{% endblock %}
+  </main>
+
+  <footer class="rodape">
+    <div class="conteudo">
+      <p class="nota">Dados: SCImago Journal Rank (SJR) e Currículo Lattes. Regras: Tema ME315 — Credenciamento Docente PPGE.</p>
+    </div>
+  </footer>
+</body>
+</html>

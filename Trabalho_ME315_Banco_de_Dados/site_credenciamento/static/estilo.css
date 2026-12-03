@@ -1,0 +1,358 @@
+/* =====================================================================
+   estilo.css - visual "papel acadêmico" (ver DESIGN.md)
+   ===================================================================== */
+
+:root {
+  --papel: #F7F5F0;
+  --folha: #FFFFFF;
+  --tinta: #1D2127;
+  --tinta-suave: #565C66;
+  --linha: #D9D4C9;
+  --linha-forte: #1D2127;
+  --primaria: #1F3A5F;
+  --primaria-escura: #152A45;
+  --destaque-fundo: #EEF2F7;
+  --sucesso: #22593A;
+  --alerta: #7A4B00;
+  --erro: #8E1B1B;
+
+  --serifa: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  --e1: 4px; --e2: 8px; --e3: 12px; --e4: 16px;
+  --e5: 24px; --e6: 32px; --e7: 48px; --e8: 64px;
+  --largura: 1040px;
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--papel);
+  color: var(--tinta);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 26px;
+}
+
+/* ---------- Tipografia ------------------------------------------- */
+h1, h2 {
+  font-family: var(--serifa);
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  margin: 0;
+}
+h1 { font-size: 32px; line-height: 40px; }
+h2 { font-size: 22px; line-height: 30px; margin-bottom: var(--e4); }
+h3 { font-size: 17px; line-height: 24px; font-weight: 600; margin: 0 0 var(--e2); }
+p  { margin: 0 0 var(--e4); max-width: 70ch; }
+
+a { color: var(--primaria); text-underline-offset: 3px; }
+a:hover { color: var(--primaria-escura); }
+
+.rotulo {
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--tinta-suave);
+}
+.nota { font-size: 13px; line-height: 20px; color: var(--tinta-suave); }
+.suave { color: var(--tinta-suave); }
+.num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+
+/* ---------- Estrutura -------------------------------------------- */
+.conteudo {
+  max-width: var(--largura);
+  margin: 0 auto;
+  padding: 0 var(--e5);
+}
+
+.cabecalho { border-bottom: 1px solid var(--linha); background: var(--papel); }
+.cabecalho .conteudo {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--e5);
+  padding-top: var(--e5);
+  padding-bottom: var(--e4);
+  flex-wrap: wrap;
+}
+.marca {
+  font-family: var(--serifa);
+  font-size: 20px;
+  line-height: 28px;
+  color: var(--tinta);
+  text-decoration: none;
+}
+.marca small {
+  display: block;
+  font-family: var(--sans);
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--tinta-suave);
+}
+.navegacao { display: flex; gap: var(--e5); flex-wrap: wrap; }
+.navegacao a {
+  color: var(--tinta-suave);
+  text-decoration: none;
+  font-size: 15px;
+  padding-bottom: 6px;
+  border-bottom: 2px solid transparent;
+}
+.navegacao a:hover { color: var(--tinta); }
+.navegacao a.ativo { color: var(--tinta); border-bottom-color: var(--primaria); }
+
+main.conteudo { padding-top: var(--e7); padding-bottom: var(--e8); }
+
+.titulo-pagina { margin-bottom: var(--e6); }
+.titulo-pagina p { margin-top: var(--e2); color: var(--tinta-suave); }
+
+section + section { margin-top: var(--e7); }
+
+.rodape {
+  border-top: 1px solid var(--linha);
+  padding: var(--e5) 0 var(--e6);
+}
+.rodape p { margin: 0; }
+
+/* ---------- Painéis ---------------------------------------------- */
+.painel {
+  background: var(--folha);
+  border: 1px solid var(--linha);
+  padding: var(--e6);
+}
+.painel-estreito { max-width: 440px; }
+
+.grade-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--e5);
+}
+
+/* ---------- Formulários ------------------------------------------ */
+.campo { margin-bottom: var(--e5); }
+.campo label, .campo .rotulo-campo {
+  display: block;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  margin-bottom: var(--e2);
+}
+.campo .ajuda { font-size: 13px; line-height: 20px; color: var(--tinta-suave); margin-top: var(--e1); }
+
+input[type="password"], input[type="text"], input[type="date"],
+input[type="search"], select {
+  width: 100%;
+  font: inherit;
+  font-size: 15px;
+  color: var(--tinta);
+  background: var(--folha);
+  border: 1px solid var(--linha);
+  border-radius: 2px;
+  padding: 9px 12px;
+  height: 42px;
+}
+input[type="search"] { -webkit-appearance: none; appearance: none; }
+input:focus, select:focus { outline: none; border-color: var(--primaria); box-shadow: 0 0 0 1px var(--primaria); }
+
+input[type="file"] {
+  font: inherit;
+  font-size: 15px;
+  width: 100%;
+  padding: var(--e5);
+  border: 1px dashed var(--linha);
+  background: var(--folha);
+}
+
+.opcao { display: flex; gap: var(--e3); align-items: flex-start; }
+.opcao input { margin-top: 5px; width: 18px; height: 18px; accent-color: var(--primaria); }
+.opcao span { font-size: 15px; line-height: 24px; font-weight: 400; }
+
+.filtros {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--e4);
+  align-items: end;
+  margin-bottom: var(--e5);
+}
+.filtros .campo { margin-bottom: 0; }
+
+/* ---------- Botões ----------------------------------------------- */
+.botao {
+  display: inline-block;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+  padding: 10px 20px;
+  min-height: 42px;
+  border-radius: 2px;
+  border: 1px solid var(--primaria);
+  background: var(--primaria);
+  color: #FFFFFF;
+  cursor: pointer;
+  text-decoration: none;
+}
+.botao:hover { background: var(--primaria-escura); border-color: var(--primaria-escura); color: #FFFFFF; }
+.botao.secundario { background: transparent; color: var(--primaria); }
+.botao.secundario:hover { background: var(--destaque-fundo); color: var(--primaria-escura); }
+.botao.discreto {
+  background: none; border: none; padding: 0; min-height: 0;
+  color: var(--primaria); font-weight: 500; text-decoration: underline;
+}
+.botao:disabled { opacity: .4; cursor: not-allowed; }
+.botao:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 2px solid var(--primaria);
+  outline-offset: 2px;
+}
+.acoes { display: flex; gap: var(--e3); flex-wrap: wrap; align-items: center; margin-top: var(--e5); }
+
+/* ---------- Tabelas (estilo booktabs) ---------------------------- */
+.tabela-rolagem { overflow-x: auto; }
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+  line-height: 22px;
+  background: var(--folha);
+  border-top: 2px solid var(--linha-forte);
+  border-bottom: 2px solid var(--linha-forte);
+}
+th {
+  text-align: left;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--tinta-suave);
+  padding: var(--e3) var(--e3);
+  border-bottom: 1px solid var(--linha-forte);
+  vertical-align: bottom;
+}
+td {
+  padding: var(--e3) var(--e3);
+  border-bottom: 1px solid var(--linha);
+  vertical-align: top;
+}
+tr:last-child td { border-bottom: none; }
+th.num { text-align: right; }
+tr.escolhido td { background: var(--destaque-fundo); }
+tr.escolhido td:first-child { box-shadow: inset 3px 0 0 var(--primaria); }
+td .detalhe { display: block; font-size: 13px; line-height: 20px; color: var(--tinta-suave); }
+
+.marcador {
+  display: inline-block;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--primaria);
+}
+.marcador.fora { color: var(--tinta-suave); }
+
+/* ---------- Veredito --------------------------------------------- */
+.veredito {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: var(--e6);
+  align-items: end;
+  background: var(--folha);
+  border: 1px solid var(--linha);
+  border-top: 3px solid var(--tinta);
+  padding: var(--e6);
+}
+.veredito .valor {
+  font-family: var(--serifa);
+  font-size: 48px;
+  line-height: 52px;
+  font-variant-numeric: tabular-nums;
+}
+.veredito .minimo { font-family: var(--serifa); font-size: 24px; line-height: 52px; color: var(--tinta-suave); }
+.veredito .situacao { font-family: var(--serifa); font-size: 24px; line-height: 32px; }
+.veredito.aprovado { border-top-color: var(--sucesso); }
+.veredito.aprovado .situacao { color: var(--sucesso); }
+.veredito.reprovado { border-top-color: var(--erro); }
+.veredito.reprovado .situacao { color: var(--erro); }
+
+.ficha { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--e5); margin-top: var(--e5); }
+.ficha div { border-top: 1px solid var(--linha); padding-top: var(--e3); }
+.ficha strong { display: block; font-family: var(--serifa); font-weight: 500; font-size: 20px; line-height: 28px; }
+
+/* ---------- Avisos ----------------------------------------------- */
+.aviso {
+  border-left: 3px solid var(--alerta);
+  background: var(--folha);
+  padding: var(--e3) var(--e4);
+  margin-bottom: var(--e5);
+  font-size: 15px;
+}
+.aviso.erro { border-left-color: var(--erro); color: var(--erro); }
+.aviso.ok { border-left-color: var(--sucesso); }
+.aviso p:last-child { margin-bottom: 0; }
+
+/* ---------- Passos (fluxo) --------------------------------------- */
+.passos {
+  display: flex;
+  gap: var(--e5);
+  list-style: none;
+  padding: 0;
+  margin: 0 0 var(--e6);
+  font-size: 14px;
+  color: var(--tinta-suave);
+  counter-reset: passo;
+  flex-wrap: wrap;
+}
+.passos li { counter-increment: passo; }
+.passos li::before { content: counter(passo) ". "; }
+.passos li.atual { color: var(--tinta); font-weight: 600; }
+.passos li.feito { color: var(--tinta-suave); }
+
+/* ---------- Página de entrada ------------------------------------ */
+.entrada {
+  min-height: calc(100vh - 160px);
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: var(--e8);
+  align-items: center;
+}
+.entrada h1 { font-size: 40px; line-height: 48px; margin-bottom: var(--e4); }
+.regra {
+  font-family: var(--serifa);
+  font-size: 19px;
+  line-height: 30px;
+  border-left: 2px solid var(--linha);
+  padding-left: var(--e4);
+  margin: var(--e5) 0;
+  color: var(--tinta);
+}
+
+/* ---------- Celular ---------------------------------------------- */
+@media (max-width: 760px) {
+  .conteudo { padding: 0 var(--e4); }
+  main.conteudo { padding-top: var(--e6); }
+  h1, .entrada h1 { font-size: 28px; line-height: 36px; }
+  .grade-2, .entrada, .filtros, .ficha { grid-template-columns: 1fr; }
+  .entrada { min-height: 0; gap: var(--e6); }
+  .veredito { grid-template-columns: 1fr; gap: var(--e3); }
+  .painel { padding: var(--e5); }
+  .navegacao { gap: var(--e4); }
+  .tabela-rolagem table { min-width: 680px; }
+}
+
+/* ---------- Impressão (relatório) -------------------------------- */
+@media print {
+  @page { margin: 18mm 16mm; }
+  body { background: #FFFFFF; font-family: var(--serifa); font-size: 11pt; line-height: 1.45; }
+  .cabecalho, .rodape, .acoes, .nao-imprimir { display: none !important; }
+  main.conteudo { padding: 0; max-width: none; }
+  .painel, .veredito, table { background: #FFFFFF; }
+  tr.escolhido td { background: #F1F1F1 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  section { break-inside: avoid; }
+  a { color: inherit; text-decoration: none; }
+}

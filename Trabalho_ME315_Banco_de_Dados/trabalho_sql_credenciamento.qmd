@@ -1,0 +1,684 @@
+---
+title: "Trabalho Final ME315: Banco de Dados para Credenciamento"
+author:
+  - "Hannah Nakamura (249491)"
+  - "Luiz Fernando Celin (174575)"
+  - "Gabriel Furlan (220296)"
+  - "Mariana Zamith (193739)"
+  - "Arthur Davi Prado de Lima (223062)"
+date: "2026-11-27"
+format:
+  html:
+    toc: true
+    number-sections: true
+---
+
+**Data e hora da compilação:**
+
+```{r}
+Sys.setenv(TZ = "America/Sao_Paulo")
+Sys.time()
+```
+
+# Introdução
+
+O objetivo do trabalho é montar um banco de dados com as revistas científicas do SCImago Journal Rank (SJR), que depois será usado para pontuar os artigos de um docente no credenciamento. Os dados são os arquivos `scimagojr 2016.csv` até `scimagojr 2025.csv`, um por ano, com o título, o ISSN, o SJR, o quartil, as categorias e as áreas de cada revista.
+
+Neste arquivo mostramos a parte de banco de dados: a criação das tabelas, a leitura e a junção dos 10 arquivos, a limpeza dos dados, algumas consultas para conferir o resultado e, no fim, o cálculo da pontuação de um docente. Usamos o R com os pacotes `DBI` e `RSQLite`.
+
+# Pacotes e conexão
+
+```{r}
+library(DBI)
+library(RSQLite)
+
+# Conecta/Cria o arquivo
+con <- dbConnect(RSQLite::SQLite(), "credenciamento.sqlite")
+```
+
+Carregamos os pacotes e abrimos o arquivo `credenciamento.sqlite` com o `dbConnect()`. Se o arquivo não existir, ele é criado.
+
+```{r}
+script_apagar <- "
+DROP TABLE IF EXISTS ano_importado;
+DROP TABLE IF EXISTS revista_ano;
+DROP TABLE IF EXISTS issn_ano;
+DROP TABLE IF EXISTS revista_categoria;
+DROP TABLE IF EXISTS revista_area;
+DROP TABLE IF EXISTS revista;
+DROP TABLE IF EXISTS revista_issn;
+DROP TABLE IF EXISTS sjr_bruto;
+DROP TABLE IF EXISTS categoria_bruto;
+DROP TABLE IF EXISTS area_bruto;
+DROP TABLE IF EXISTS artigo;
+DROP TABLE IF EXISTS licenca;
+DROP TABLE IF EXISTS total_categoria;
+DROP TABLE IF EXISTS percentil_artigo;
+DROP TABLE IF EXISTS pontuacao;
+DROP TABLE IF EXISTS melhores;
+"
+
+# Executa cada comando separadamente
+commands <- strsplit(script_apagar, ";", fixed = TRUE)[[1]]
+for (cmd in commands) {
+  cmd <- trimws(cmd)
+  if (nzchar(cmd)) {
+    dbExecute(con, cmd)
+  }
+}
+```
+
+Apagamos as tabelas, se já existirem, para poder rodar o arquivo de novo do zero. Como são vários comandos, usamos o laço da aula de Tabelas: o texto é separado pelo `;` e cada comando é executado com `dbExecute()`.
+
+# Criação das tabelas
+
+```{sql, connection = con}
+CREATE TABLE IF NOT EXISTS ano_importado (
+    ano INTEGER PRIMARY KEY
+)
+```
+
+Guarda os anos do SJR que estão no banco. A PRIMARY KEY não deixa o mesmo ano entrar duas vezes.
+
+```{sql, connection = con}
+CREATE TABLE IF NOT EXISTS revista_ano (
+    sourceid INTEGER NOT NULL,
+    ano      INTEGER NOT NULL,
+    titulo   TEXT    NOT NULL,
+    tipo     TEXT,
+    sjr      REAL,
+    quartil  TEXT,
+    h_index  INTEGER,
+    pais     TEXT,
+    editora  TEXT,
+    PRIMARY KEY (sourceid, ano)
+)
+```
+
+Uma linha por revista e por ano. A chave primária é o par `(sourceid, ano)`: a mesma revista aparece em vários anos, mas só uma vez em cada ano.
+
+```{sql, connection = con}
+CREATE TABLE IF NOT EXISTS issn_ano (
+    sourceid INTEGER NOT NULL,
+    ano      INTEGER NOT NULL,
+    issn     TEXT    NOT NULL
+)
+```
+
+Os ISSNs de cada revista em cada ano. No CSV uma revista pode ter dois ISSNs na mesma célula, então eles ficam numa tabela separada, um por linha.
+
+```{sql, connection = con}
+CREATE TABLE IF NOT EXISTS revista_categoria (
+    sourceid  INTEGER NOT NULL,
+    ano       INTEGER NOT NULL,
+    categoria TEXT    NOT NULL,
+    quartil   TEXT    NOT NULL,
+    sjr       REAL    NOT NULL
+)
+```
+
+Cada categoria da revista em cada ano, com o quartil e o SJR. Uma revista pode estar em várias categorias.
+
+```{sql, connection = con}
+CREATE TABLE IF NOT EXISTS revista_area (
+    sourceid INTEGER NOT NULL,
+    ano      INTEGER NOT NULL,
+    area     TEXT    NOT NULL
+)
+```
+
+Cada grande área da revista em cada ano (Mathematics, Medicine, ...).
+
+```{sql, connection = con}
+CREATE TABLE IF NOT EXISTS revista (
+    sourceid INTEGER PRIMARY KEY,
+    titulo   TEXT NOT NULL,
+    tipo     TEXT,
+    pais     TEXT
+)
+```
+
+Tabela resumo com uma linha por revista, sem repetir os anos. O `sourceid` é a chave primária.
+
+```{sql, connection = con}
+CREATE TABLE IF NOT EXISTS revista_issn (
+    issn     TEXT    NOT NULL,
+    sourceid INTEGER NOT NULL
+)
+```
+
+Tabela resumo com cada par (ISSN, revista) uma vez só. É ela que liga um ISSN à revista.
+
+# Leitura dos CSVs
+
+```{r}
+pasta <- "Banco de Dados/Revistas Cientificas/"
+
+for (ano in 2016:2025) {
+  arquivo <- paste0(pasta, "scimagojr ", ano, ".csv")
+  linhas <- readLines(arquivo, encoding = "UTF-8")
+
+  # Uma revista tem aspas sobrando no nome da editora, o que desalinha as colunas
+  linhas <- gsub('"Wei sheng yan jiu" bian ji bu"', '"Wei sheng yan jiu bian ji bu"',
+                 linhas, fixed = TRUE)
+
+  dados <- read.csv(text = linhas, sep = ";", dec = ",", encoding = "UTF-8")
+
+  # Ficamos so com as colunas que vamos usar
+  dados <- dados[, c("Sourceid", "Title", "Type", "Issn", "SJR",
+                     "SJR.Best.Quartile", "H.index", "Country",
+                     "Publisher", "Categories", "Areas")]
+  names(dados) <- c("sourceid", "titulo", "tipo", "issn", "sjr",
+                    "quartil", "h_index", "pais", "editora",
+                    "categorias", "areas")
+  dados$ano <- ano
+
+  dbWriteTable(con, "sjr_bruto", dados, append = TRUE, row.names = FALSE)
+}
+```
+
+A leitura é feita no R porque o SQL não lê arquivos CSV. Os arquivos ficam na pasta `Banco de Dados/Revistas Cientificas` (o .qmd fica na mesma pasta que a pasta `Banco de Dados`). O `readLines()` lê as linhas de cada arquivo. Ao abrir os arquivos vimos que a editora de uma revista ("Wei sheng yan jiu") tem aspas sobrando, o que fazia o R colocar os valores dessa linha nas colunas erradas; o `gsub()` tira essas aspas antes de montar a tabela. Os arquivos usam `;` para separar as colunas e vírgula como decimal, por isso o `read.csv()` usa `sep = ";"` e `dec = ","`. Para cada ano ficamos só com as colunas que vamos usar, trocamos os nomes, criamos a coluna `ano` (que só aparece no nome do arquivo) e acrescentamos as linhas na tabela `sjr_bruto` com `dbWriteTable(..., append = TRUE)`. No fim, os 10 anos estão juntos numa tabela só.
+
+```{sql, connection = con}
+SELECT sourceid, ano, titulo, issn, sjr, quartil, categorias
+FROM sjr_bruto
+LIMIT 5
+```
+
+Conferimos as primeiras linhas. A coluna `issn` pode ter dois ISSNs juntos e a coluna `categorias` tem várias categorias na mesma célula, cada uma com o quartil entre parênteses.
+
+```{sql, connection = con}
+SELECT ano, COUNT(*) AS revistas
+FROM sjr_bruto
+GROUP BY ano
+ORDER BY ano
+```
+
+O `GROUP BY ano` com `COUNT(*)` conta quantas revistas foram lidas em cada ano.
+
+# Junção dos anos e limpeza
+
+```{sql, connection = con}
+INSERT INTO revista_ano (sourceid, ano, titulo, tipo, sjr, quartil, h_index, pais, editora)
+SELECT sourceid, ano, titulo, tipo, sjr, quartil, h_index, pais, editora
+FROM sjr_bruto
+```
+
+O `INSERT INTO ... SELECT` copia as colunas de `sjr_bruto` para a tabela `revista_ano`, como fizemos com a tabela `NEW_FISH` na aula.
+
+```{sql, connection = con}
+INSERT INTO issn_ano (sourceid, ano, issn)
+SELECT sourceid, ano, SUBSTR(issn, 1, 8)
+FROM sjr_bruto
+WHERE LENGTH(issn) >= 8
+UNION
+SELECT sourceid, ano, SUBSTR(issn, 11, 8)
+FROM sjr_bruto
+WHERE LENGTH(issn) = 18
+```
+
+A coluna `issn` tem um ISSN (8 caracteres) ou dois separados por vírgula e espaço (18 caracteres); quando não tem ISSN aparece só um `-`. O primeiro `SELECT` pega os 8 primeiros caracteres com `SUBSTR(issn, 1, 8)`. O segundo pega 8 caracteres a partir do 11º, só quando existem dois ISSNs. O `UNION` junta os dois resultados numa coluna só.
+
+```{sql, connection = con}
+SELECT * FROM issn_ano
+WHERE sourceid = 28773 AND ano = 2025
+```
+
+Conferimos com uma revista que tem dois ISSNs: agora cada um está numa linha.
+
+```{r}
+cat_bd <- dbGetQuery(con, "SELECT sourceid, ano, categorias FROM sjr_bruto")
+partes <- strsplit(cat_bd$categorias, "; ")
+
+categoria_bruto <- data.frame(
+  sourceid = rep(cat_bd$sourceid, lengths(partes)),
+  ano      = rep(cat_bd$ano, lengths(partes)),
+  texto    = unlist(partes)
+)
+
+dbWriteTable(con, "categoria_bruto", categoria_bruto, overwrite = TRUE, row.names = FALSE)
+```
+
+Cada revista pode ter 1, 2, 5 ou mais categorias na mesma célula, então essa separação é feita no R. O `strsplit()` quebra o texto em `"; "`, o `rep()` repete o `sourceid` e o `ano` tantas vezes quantas forem as categorias (`lengths()`) e o `unlist()` junta tudo num vetor. O resultado vai para a tabela `categoria_bruto`, com uma linha por categoria.
+
+```{r}
+area_bd <- dbGetQuery(con, "SELECT sourceid, ano, areas FROM sjr_bruto")
+partes <- strsplit(area_bd$areas, "; ")
+
+area_bruto <- data.frame(
+  sourceid = rep(area_bd$sourceid, lengths(partes)),
+  ano      = rep(area_bd$ano, lengths(partes)),
+  texto    = unlist(partes)
+)
+
+dbWriteTable(con, "area_bruto", area_bruto, overwrite = TRUE, row.names = FALSE)
+```
+
+O mesmo para as grandes áreas, que vão para a tabela `area_bruto`.
+
+```{sql, connection = con}
+SELECT * FROM categoria_bruto
+LIMIT 5
+```
+
+Agora cada linha tem uma categoria só, no formato `"Nome da Categoria (Q1)"`.
+
+```{sql, connection = con}
+INSERT INTO revista_categoria (sourceid, ano, categoria, quartil, sjr)
+SELECT c.sourceid,
+       c.ano,
+       TRIM(SUBSTR(c.texto, 1, LENGTH(c.texto) - 5)),
+       SUBSTR(c.texto, LENGTH(c.texto) - 2, 2),
+       r.sjr
+FROM categoria_bruto AS c
+     INNER JOIN revista_ano AS r
+        ON  r.sourceid = c.sourceid
+        AND r.ano = c.ano
+WHERE c.texto LIKE '%(Q_)'
+```
+
+Os 5 últimos caracteres do texto são sempre `" (Q1)"`. O nome da categoria é o texto sem esses 5 caracteres, e o `TRIM()` tira os espaços que sobram (algumas categorias vêm com dois espaços antes do parêntese). O quartil são os 2 caracteres que começam 3 posições antes do fim. O `LIKE '%(Q_)'` fica só com as categorias que têm quartil (o `_` vale um caractere qualquer), e o `INNER JOIN` com `revista_ano` traz o SJR da revista naquele ano.
+
+```{sql, connection = con}
+SELECT * FROM revista_categoria
+LIMIT 5
+```
+
+Conferimos que o nome e o quartil ficaram separados.
+
+```{sql, connection = con}
+INSERT INTO revista_area (sourceid, ano, area)
+SELECT sourceid, ano, texto
+FROM area_bruto
+WHERE texto <> ''
+```
+
+As áreas não têm quartil, então só copiamos os textos que não estão vazios (`<> ''`).
+
+```{sql, connection = con}
+INSERT INTO ano_importado (ano)
+SELECT DISTINCT ano
+FROM sjr_bruto
+```
+
+O `SELECT DISTINCT ano` devolve cada ano uma vez só, e o resultado vai para a tabela `ano_importado`.
+
+```{r}
+dbExecute(con, "DROP TABLE IF EXISTS sjr_bruto")
+dbExecute(con, "DROP TABLE IF EXISTS categoria_bruto")
+dbExecute(con, "DROP TABLE IF EXISTS area_bruto")
+```
+
+As tabelas auxiliares já foram usadas e podem ser apagadas.
+
+# Tabelas resumo
+
+```{sql, connection = con}
+INSERT INTO revista (sourceid, titulo, tipo, pais)
+SELECT sourceid, MAX(titulo), MAX(tipo), MAX(pais)
+FROM revista_ano
+GROUP BY sourceid
+```
+
+O `GROUP BY sourceid` forma um grupo por revista. Como o título pode mudar um pouco de um ano para outro, o `MAX()` escolhe um valor só para cada coluna e ficamos com uma linha por revista.
+
+```{sql, connection = con}
+INSERT INTO revista_issn (issn, sourceid)
+SELECT DISTINCT issn, sourceid
+FROM issn_ano
+```
+
+Em `issn_ano` o mesmo par (ISSN, revista) se repete em todos os anos. O `DISTINCT` deixa cada par uma vez só.
+
+```{sql, connection = con}
+SELECT 'revista_ano' AS tabela, COUNT(*) AS linhas FROM revista_ano
+UNION
+SELECT 'issn_ano', COUNT(*) FROM issn_ano
+UNION
+SELECT 'revista_categoria', COUNT(*) FROM revista_categoria
+UNION
+SELECT 'revista_area', COUNT(*) FROM revista_area
+UNION
+SELECT 'revista', COUNT(*) FROM revista
+UNION
+SELECT 'revista_issn', COUNT(*) FROM revista_issn
+```
+
+Contamos as linhas de cada tabela e juntamos as contagens com `UNION`.
+
+## Consultas de conferência
+
+```{sql, connection = con}
+SELECT ano
+FROM ano_importado
+ORDER BY ano
+```
+
+Os anos que estão no banco.
+
+```{sql, connection = con}
+SELECT DISTINCT area
+FROM revista_area
+WHERE ano = 2025
+ORDER BY area
+```
+
+As grandes áreas de 2025, sem repetir.
+
+```{sql, connection = con}
+SELECT c.categoria,
+       COUNT(*) AS revistas
+FROM revista_categoria AS c
+     INNER JOIN revista_area AS a ON a.sourceid = c.sourceid
+                                 AND a.ano = c.ano
+WHERE c.ano = 2025
+  AND a.area = 'Mathematics'
+GROUP BY c.categoria
+HAVING COUNT(*) >= 10
+ORDER BY c.categoria
+```
+
+As categorias das revistas da área Mathematics em 2025 e quantas revistas cada uma tem. O `HAVING COUNT(*) >= 10` filtra depois do `GROUP BY` e tira as categorias que aparecem em menos de 10 revistas da área.
+
+```{sql, connection = con}
+SELECT ano, COUNT(*) AS revistas
+FROM revista_categoria
+WHERE categoria = 'Statistics and Probability'
+GROUP BY ano
+ORDER BY ano
+```
+
+Quantas revistas a categoria Statistics and Probability tem em cada ano.
+
+```{sql, connection = con}
+SELECT ra.titulo, rc.quartil, ra.sjr, ra.h_index, ra.pais
+FROM revista_categoria AS rc
+     INNER JOIN revista_ano AS ra ON ra.sourceid = rc.sourceid
+                                 AND ra.ano = rc.ano
+WHERE rc.categoria = 'Statistics and Probability'
+  AND rc.ano = 2025
+ORDER BY ra.sjr DESC
+LIMIT 10
+```
+
+As 10 revistas de Statistics and Probability com maior SJR em 2025. O `INNER JOIN` com `revista_ano` traz o título, o índice H e o país, e o `ORDER BY ra.sjr DESC` com `LIMIT 10` fica com as 10 primeiras.
+
+```{sql, connection = con}
+SELECT i.issn, r.sourceid, r.titulo
+FROM revista_issn AS i
+     INNER JOIN revista AS r ON r.sourceid = i.sourceid
+WHERE i.issn IN ('01692070', '15372707', '1099131X')
+```
+
+Buscando revistas pelo ISSN: o `IN` testa uma lista de valores e o `INNER JOIN` com `revista` traz o título. É assim que um artigo, que só tem o ISSN, é ligado à sua revista.
+
+```{sql, connection = con}
+SELECT titulo, pais
+FROM revista
+WHERE titulo LIKE '%Statist%'
+ORDER BY titulo
+LIMIT 10
+```
+
+Buscando revistas por parte do nome com `LIKE`: o `%` vale qualquer texto antes ou depois de "Statist".
+
+# Pontuação de um docente
+
+Agora usamos o banco para calcular a pontuação de um docente. Como exemplo usamos o currículo Lattes do Prof. Carlos Trucíos, supondo que ele peça o credenciamento em 2026.
+
+## Leitura do Lattes
+
+```{r}
+arquivo_lattes <- "Banco de Dados/Curriculo Lattes/Lattes_Trucios.xml"
+
+xml <- readLines(arquivo_lattes, warn = FALSE)
+xml <- iconv(xml, from = "latin1", to = "UTF-8")
+xml <- paste(xml, collapse = " ")
+
+# Pega o valor de um campo, por exemplo ANO-DO-ARTIGO="2019"
+pegar <- function(texto, campo) {
+  sub(paste0('.*', campo, '="([^"]*)".*'), "\\1", texto)
+}
+```
+
+O Lattes vem num arquivo XML, que o SQL também não lê, então essa parte é feita no R. O `readLines()` lê o arquivo, o `iconv()` passa os acentos para UTF-8 (o Lattes usa outra codificação) e o `paste()` junta tudo num texto só. A função `pegar()` usa o `sub()` para buscar o valor que está entre aspas depois do nome de um campo.
+
+```{r}
+artigos_xml <- regmatches(xml, gregexpr("<ARTIGO-PUBLICADO .*?</ARTIGO-PUBLICADO>",
+                                        xml, perl = TRUE))[[1]]
+
+artigo <- data.frame(
+  id      = 1:length(artigos_xml),
+  titulo  = pegar(artigos_xml, "TITULO-DO-ARTIGO"),
+  ano     = as.integer(pegar(artigos_xml, "ANO-DO-ARTIGO")),
+  revista = pegar(artigos_xml, "TITULO-DO-PERIODICO-OU-REVISTA"),
+  issn    = pegar(artigos_xml, "ISSN")
+)
+
+dbWriteTable(con, "artigo", artigo, overwrite = TRUE, row.names = FALSE)
+```
+
+No XML, cada artigo publicado fica entre `<ARTIGO-PUBLICADO` e `</ARTIGO-PUBLICADO>`. O `gregexpr()` com o `regmatches()` separa o texto de cada artigo, e com a função `pegar()` montamos uma tabela com o título, o ano, a revista e o ISSN. A tabela vai para o banco com o `dbWriteTable()`.
+
+```{r}
+licencas_xml <- regmatches(xml, gregexpr("<LICENCA [^>]*>", xml))[[1]]
+
+inicio <- as.Date(pegar(licencas_xml, "DATA-INICIO-LICENCA"), format = "%d%m%Y")
+fim    <- as.Date(pegar(licencas_xml, "DATA-FIM-LICENCA"), format = "%d%m%Y")
+
+licenca <- data.frame(
+  tipo       = pegar(licencas_xml, "TIPO-LICENCA"),
+  inicio     = as.character(inicio),
+  fim        = as.character(fim),
+  ano_inicio = as.integer(format(inicio, "%Y")),
+  ano_fim    = as.integer(format(fim, "%Y")),
+  dias       = as.integer(fim - inicio) + 1
+)
+
+dbWriteTable(con, "licenca", licenca, overwrite = TRUE, row.names = FALSE)
+```
+
+Do mesmo jeito lemos as licenças. As datas vêm no formato `DDMMAAAA`, então o `as.Date()` transforma em data, e a partir delas calculamos o ano de início, o ano de fim e a duração em dias.
+
+```{sql, connection = con}
+SELECT id, ano, revista, issn
+FROM artigo
+ORDER BY ano
+```
+
+Os artigos lidos do Lattes.
+
+```{sql, connection = con}
+SELECT * FROM licenca
+```
+
+As licenças lidas do Lattes: duas licenças-paternidade, uma em 2023 e outra em 2026.
+
+## Período de avaliação
+
+```{sql, connection = con}
+SELECT CASE
+         WHEN COUNT(*) > 0 THEN 2
+         ELSE 0
+       END AS anos_a_mais
+FROM licenca
+WHERE tipo IN ('MATERNIDADE', 'PATERNIDADE')
+  AND ano_inicio <= 2025
+  AND ano_fim >= 2022
+```
+
+Com a solicitação em 2026, o período base são os 4 anos anteriores: 2022 a 2025. Pela regra, uma licença-maternidade ou paternidade dentro desse período aumenta o período em 2 anos. Uma licença conta se começa antes do fim do período (`ano_inicio <= 2025`) e termina depois do início (`ano_fim >= 2022`), e o `CASE` devolve 2 quando existe pelo menos uma. Só a licença de 2023 entra, então o período de avaliação fica de **2020 a 2025**.
+
+## Ligando os artigos às revistas
+
+```{sql, connection = con}
+SELECT a.id, a.ano, a.issn, r.titulo AS revista_sjr
+FROM artigo AS a
+     INNER JOIN revista_issn AS i ON i.issn = a.issn
+     INNER JOIN revista      AS r ON r.sourceid = i.sourceid
+WHERE a.ano BETWEEN 2020 AND 2025
+ORDER BY a.ano
+```
+
+Ligamos os artigos do período às revistas pelo ISSN, com dois `INNER JOIN`: `artigo` com `revista_issn` pelo ISSN e `revista_issn` com `revista` pelo `sourceid`. Dos 7 artigos de 2020 a 2025, só 4 aparecem: os outros 3 são da Revista Brasileira de Finanças, que não está no SJR.
+
+## Percentil das revistas
+
+```{sql, connection = con}
+CREATE TABLE IF NOT EXISTS total_categoria (
+    ano       INTEGER NOT NULL,
+    categoria TEXT    NOT NULL,
+    n         INTEGER NOT NULL,
+    PRIMARY KEY (ano, categoria)
+)
+```
+
+```{sql, connection = con}
+INSERT INTO total_categoria (ano, categoria, n)
+SELECT ano, categoria, COUNT(*)
+FROM revista_categoria
+WHERE ano BETWEEN 2020 AND 2025
+GROUP BY ano, categoria
+```
+
+O percentil de uma revista numa categoria é o número de revistas da categoria com SJR menor ou igual ao dela, dividido pelo total de revistas da categoria. Primeiro guardamos o total `n` de cada categoria em cada ano do período, com `GROUP BY ano, categoria` e `COUNT(*)`.
+
+```{sql, connection = con}
+CREATE TABLE IF NOT EXISTS percentil_artigo (
+    artigo_id INTEGER,
+    sourceid  INTEGER,
+    ano       INTEGER,
+    categoria TEXT,
+    posicao   INTEGER,
+    n         INTEGER,
+    percentil REAL
+)
+```
+
+```{sql, connection = con}
+INSERT INTO percentil_artigo (artigo_id, sourceid, ano, categoria, posicao, n, percentil)
+SELECT a.id,
+       rc.sourceid,
+       rc.ano,
+       rc.categoria,
+       COUNT(*)             AS posicao,
+       t.n,
+       1.0 * COUNT(*) / t.n AS percentil
+FROM artigo AS a
+     INNER JOIN revista_issn      AS i  ON i.issn = a.issn
+     INNER JOIN revista_categoria AS rc ON rc.sourceid = i.sourceid
+     INNER JOIN revista_categoria AS b  ON b.ano = rc.ano
+                                       AND b.categoria = rc.categoria
+                                       AND b.sjr <= rc.sjr
+     INNER JOIN total_categoria   AS t  ON t.ano = rc.ano
+                                       AND t.categoria = rc.categoria
+WHERE a.ano BETWEEN 2020 AND 2025
+  AND rc.ano BETWEEN 2020 AND 2025
+GROUP BY a.id, rc.sourceid, rc.ano, rc.categoria, t.n
+```
+
+Para cada artigo do período, `rc` são as categorias da revista dele em cada ano. A tabela `revista_categoria` aparece de novo como `b` (a junção da tabela com ela mesma, como no exemplo dos funcionários com o mesmo salário da aula de Joins): `b` são as revistas da mesma categoria e do mesmo ano com SJR menor ou igual. O `COUNT(*)` com `GROUP BY` conta essas revistas, que é a posição, e dividindo pelo total `n` temos o percentil. O `1.0 *` evita a divisão inteira, e a melhor revista da categoria fica com percentil 1.
+
+```{sql, connection = con}
+SELECT artigo_id, categoria, ano, posicao, n, ROUND(percentil, 4) AS percentil
+FROM percentil_artigo
+WHERE artigo_id = 9
+ORDER BY percentil DESC
+```
+
+Exemplo: o percentil da revista do artigo 9 (Journal of Business and Economic Statistics) em cada categoria e ano do período.
+
+## Pontuação de cada artigo
+
+```{sql, connection = con}
+CREATE TABLE IF NOT EXISTS pontuacao (
+    artigo_id INTEGER,
+    titulo    TEXT,
+    ano       INTEGER,
+    revista   TEXT,
+    pi        REAL
+)
+```
+
+```{sql, connection = con}
+INSERT INTO pontuacao (artigo_id, titulo, ano, revista, pi)
+SELECT a.id, a.titulo, a.ano, a.revista, MAX(p.percentil)
+FROM artigo AS a
+     INNER JOIN percentil_artigo AS p ON p.artigo_id = a.id
+GROUP BY a.id, a.titulo, a.ano, a.revista
+```
+
+O $p_i$ de um artigo é o **maior** percentil da revista, olhando todas as categorias e todos os anos do período. O `GROUP BY` forma um grupo por artigo e o `MAX(p.percentil)` pega o maior percentil do grupo.
+
+```{sql, connection = con}
+SELECT artigo_id, ano, revista, ROUND(pi, 4) AS pi,
+       CASE
+         WHEN pi >= 0.25 THEN 'conta'
+         ELSE 'nao conta'
+       END AS situacao
+FROM pontuacao
+ORDER BY pi DESC
+```
+
+O `CASE` marca quais artigos podem contar, porque só valem revistas com $p_i \geq 0,25$. Os 4 artigos contam.
+
+## Os 4 melhores e a soma
+
+```{sql, connection = con}
+CREATE TABLE IF NOT EXISTS melhores (
+    artigo_id INTEGER,
+    titulo    TEXT,
+    ano       INTEGER,
+    revista   TEXT,
+    pi        REAL
+)
+```
+
+```{sql, connection = con}
+INSERT INTO melhores (artigo_id, titulo, ano, revista, pi)
+SELECT artigo_id, titulo, ano, revista, pi
+FROM pontuacao
+WHERE pi >= 0.25
+ORDER BY pi DESC, ano DESC
+LIMIT 4
+```
+
+O `WHERE pi >= 0.25` tira os artigos que não contam, o `ORDER BY pi DESC, ano DESC` coloca os maiores $p_i$ primeiro (no empate, o mais recente) e o `LIMIT 4` fica só com os 4 primeiros.
+
+```{sql, connection = con}
+SELECT artigo_id, ano, revista, ROUND(pi, 4) AS pi
+FROM melhores
+```
+
+Os 4 artigos escolhidos.
+
+```{sql, connection = con}
+SELECT COUNT(*)          AS artigos,
+       ROUND(SUM(pi), 4) AS soma,
+       CASE
+         WHEN SUM(pi) >= 1.25 THEN 'Atinge o minimo'
+         ELSE 'Nao atinge o minimo'
+       END AS resultado
+FROM melhores
+```
+
+O `SUM(pi)` soma os $p_i$ dos 4 escolhidos e o `CASE` compara a soma com o mínimo de 1,25. O Prof. Trucíos fica com **3,6217** e atinge a pontuação mínima.
+
+# Conclusão
+
+Com o R e os pacotes `DBI` e `RSQLite` montamos o banco de dados das revistas:
+
+1. criamos as tabelas com `CREATE TABLE`, usando PRIMARY KEY;
+2. lemos os 10 arquivos do SJR com `read.csv()` e juntamos todos numa tabela com `dbWriteTable(..., append = TRUE)`;
+3. separamos os ISSNs com `SUBSTR`, `LENGTH` e `UNION`, e as categorias e áreas com `strsplit()` no R e `SUBSTR`, `TRIM` e `LIKE` no SQL, gravando tudo com `INSERT INTO ... SELECT`;
+4. criamos as tabelas resumo com `GROUP BY`, `MAX` e `DISTINCT`;
+5. conferimos o resultado com `COUNT`, `GROUP BY`, `HAVING`, `INNER JOIN`, `IN`, `LIKE`, `ORDER BY` e `LIMIT`;
+6. calculamos a pontuação de um docente: lemos o Lattes no R, ligamos os artigos às revistas pelo ISSN com `INNER JOIN`, calculamos o percentil com `COUNT(*)`, `GROUP BY` e a junção da tabela com ela mesma, o $p_i$ com `MAX`, escolhemos os 4 melhores com `ORDER BY ... DESC LIMIT 4` e somamos com `SUM`, usando `CASE` para o período e para o resultado.
+
+No exemplo do Prof. Trucíos (solicitação em 2026), a licença-paternidade de 2023 amplia o período para 2020 a 2025. Dos 7 artigos desse período, 4 estão em revistas do SJR, e a soma dos $p_i$ desses 4 artigos é 3,6217, acima do mínimo de 1,25.
+
+```{r}
+dbDisconnect(con)
+```
+
+Por fim, fechamos a conexão com o banco.

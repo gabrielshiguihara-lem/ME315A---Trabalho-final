@@ -1,0 +1,94 @@
+{# Corpo comum da tela de resultado e do relatório #}
+<section>
+  <div class="veredito {{ 'aprovado' if r.aprovado else 'reprovado' }}">
+    <div>
+      <p class="rotulo">Pontuação</p>
+      <div class="valor">{{ r.soma|br(3) }}</div>
+    </div>
+    <div>
+      <p class="rotulo">Mínimo</p>
+      <div class="minimo">{{ config.PONTUACAO_MINIMA|br(2) }}</div>
+    </div>
+    <div>
+      <p class="situacao">{{ 'Atinge o mínimo para o credenciamento' if r.aprovado else 'Não atinge o mínimo para o credenciamento' }}</p>
+      <p class="nota" style="margin: 0;">
+        {% if r.qtd_escolhidos %}
+          Soma de {{ r.qtd_escolhidos }} artigo{{ 's' if r.qtd_escolhidos > 1 }}:
+          {% for a in r.artigos if a.escolhido %}{{ a.pi|br(3) }}{{ ' + ' if not loop.last }}{% endfor %}
+        {% else %}
+          Nenhum artigo do período tem p<sub>i</sub> ≥ 0,25.
+        {% endif %}
+        {% if not r.aprovado %} · faltam {{ r.falta|br(3) }} pontos.{% endif %}
+      </p>
+    </div>
+  </div>
+
+  <div class="ficha">
+    <div><span class="rotulo">Período de análise</span><strong>{{ periodo.inicio }}–{{ periodo.fim }}</strong><span class="nota">{{ periodo.anos }} anos · solicitação em {{ periodo.ano_solicitacao }}</span></div>
+    <div><span class="rotulo">Ampliação</span><strong>{{ '+' ~ periodo.ampliacao ~ (' ano' if periodo.ampliacao == 1 else ' anos') if periodo.ampliacao else 'Nenhuma' }}</strong><span class="nota">período base {{ periodo.inicio_base }}–{{ periodo.fim }}</span></div>
+    <div><span class="rotulo">Artigos no período</span><strong>{{ r.artigos_periodo }}</strong><span class="nota">de {{ r.total_artigos }} no currículo</span></div>
+    <div><span class="rotulo">Revistas no SJR</span><strong>{{ r.artigos|length }}</strong><span class="nota">{{ r.fora_sjr|length }} artigo(s) fora do SJR</span></div>
+  </div>
+
+  {% if periodo.motivos %}
+    <p class="nota" style="margin-top: var(--e4);">Ampliação aplicada:
+      {% for texto, anos in periodo.motivos %}{{ texto }} (+{{ anos }}){{ '; ' if not loop.last else '.' }}{% endfor %}
+      {% if pcd %} Condição de PcD informada.{% endif %}</p>
+  {% endif %}
+
+  {% if r.anos_faltando %}
+    <div class="aviso" role="status" style="margin-top: var(--e4);">
+      <p>O banco não tem o SJR de {{ r.anos_faltando|join(', ') }}. O percentil foi calculado só com os anos disponíveis.
+         Para incluir esses anos, coloque os CSVs na pasta <code>dados/</code> e abra o site de novo.</p>
+    </div>
+  {% endif %}
+</section>
+
+<section>
+  <h2>Artigos do período com revista no SJR</h2>
+  {% if r.artigos %}
+  <div class="tabela-rolagem">
+  <table>
+    <thead>
+      <tr><th>Artigo</th><th class="num">Ano</th><th>Revista</th><th>Onde atingiu o p<span style="text-transform:none">ᵢ</span></th><th class="num"><span style="text-transform:none">pᵢ</span></th><th>Situação</th></tr>
+    </thead>
+    <tbody>
+    {% for a in r.artigos %}
+      {% set o = r.origem.get(a.artigo_id) %}
+      <tr class="{{ 'escolhido' if a.escolhido }}">
+        <td>{{ a.titulo }}</td>
+        <td class="num">{{ a.ano }}</td>
+        <td>{{ a.revista }}<span class="detalhe">ISSN {{ a.issn }}</span></td>
+        <td>{% if o %}{{ o.categoria }}<span class="detalhe">{{ o.ano }} · {{ o.quartil }} · {{ o.colocacao }}º de {{ o.n }}</span>{% else %}—{% endif %}</td>
+        <td class="num">{{ a.pi|br(3) }}</td>
+        <td>
+          {% if a.escolhido %}<span class="marcador">Conta</span>
+          {% elif a.pi < config.CORTE_PERCENTIL %}<span class="marcador fora">Abaixo de 0,25</span>
+          {% else %}<span class="marcador fora">Fora dos 4 melhores</span>{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+    <p class="suave">Nenhum artigo do período foi publicado em revista indexada no SJR.</p>
+  {% endif %}
+</section>
+
+{% if r.fora_sjr %}
+<section>
+  <h2>Artigos do período fora do SJR</h2>
+  <p class="suave">Estas revistas não aparecem no SJR nos anos do período e por isso não pontuam (Artigo X).</p>
+  <div class="tabela-rolagem">
+  <table>
+    <thead><tr><th>Artigo</th><th class="num">Ano</th><th>Revista</th><th>ISSN</th></tr></thead>
+    <tbody>
+    {% for a in r.fora_sjr %}
+      <tr><td>{{ a.titulo }}</td><td class="num">{{ a.ano }}</td><td>{{ a.revista }}</td><td>{{ a.issn or '—' }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}

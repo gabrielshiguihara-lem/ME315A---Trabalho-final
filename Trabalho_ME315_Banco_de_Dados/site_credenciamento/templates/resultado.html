@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block titulo %}Resultado{% endblock %}
+{% block conteudo %}
+{% set passo_atual = 3 %}{% include "_passos.html" %}
+<div class="titulo-pagina">
+  <h1>Resultado do credenciamento</h1>
+  <p>{{ docente.nome }} · Lattes {{ docente.id_lattes }}, atualizado em {{ docente.atualizacao|data_lattes }}</p>
+</div>
+
+{% include "_resultado_corpo.html" %}
+
+<div class="acoes">
+  <a class="botao" href="{{ url_for('relatorio') }}">Gerar relatório</a>
+  <a class="botao secundario" href="{{ url_for('situacoes') }}">Ajustar situações especiais</a>
+  <a class="botao discreto" href="{{ url_for('tela_onde_publicar') }}">Ver onde publicar</a>
+</div>
+{% endblock %}
